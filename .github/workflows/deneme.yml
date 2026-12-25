@@ -5,7 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
+  paket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - id: z
+        uses: actions/cache@v4
+        with: { path: FOTOMS.zip, key: "fotoms-433007326" }
+      - if: steps.z.outputs.cache-hit != 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do curl -sfL --connect-timeout 20 -C - -o FOTOMS.zip https://fotoms.com.tr/indirme/FOTOMS.zip && break; echo "olmadi $?"; sleep 20; done
+          test "$(stat -c %s FOTOMS.zip)" = 433007326
   deneme:
+    needs: paket
     runs-on: ubuntu-latest
     timeout-minutes: 100
     strategy:
@@ -33,9 +45,11 @@ jobs:
       - if: steps.onbellek.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}" }
+      - uses: actions/cache/restore@v4
+        with: { path: FOTOMS.zip, key: "fotoms-433007326", fail-on-cache-miss: true }
       - name: FOTOMS'u dene
         run: |
-          curl -sfL -o FOTOMS.zip https://fotoms.com.tr/indirme/FOTOMS.zip; ls -l FOTOMS.zip
+          mkdir -p sonuc; for i in 1 2 3; do curl -sI -m 15 -o /dev/null -w '%{http_code} %{time_total}\n' https://fotoms.com.tr/ || true; done | tee sonuc/site-erisim.txt
           echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 30
       - name: Sonucu sifrele
         if: always()
