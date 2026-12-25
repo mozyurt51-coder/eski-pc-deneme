@@ -9,8 +9,8 @@ Yolla 'adim-1-acildi.txt' "indirme+acma $([int]((Get-Date)-$t).TotalSeconds) sn;
 $k = (Get-ChildItem $m -Recurse -Filter FOTOMS.exe | Select-Object -First 1).DirectoryName
 $durum = (Invoke-WebRequest -UseBasicParsing "$H/durum.txt").Content.Trim()
 if ($durum -like 'cpp*') { Get-ChildItem "$k\sunucu" -Recurse -Include vcruntime140*.dll, msvcp140*.dll | Remove-Item -Force }
-function Cpp { (Get-ChildItem "$k\sunucu" -Recurse -Include vcruntime140*.dll, msvcp140*.dll).Count }
-Yolla 'cpp-once.txt' (Cpp)
+function Read-DllSayisi { (Get-ChildItem "$k\sunucu" -Recurse -Include vcruntime140*.dll, msvcp140*.dll).Count }
+Yolla 'cpp-once.txt' (Read-DllSayisi)
 Yolla 'tikla-938-372' '1'; Start-Sleep 12
 Yolla 'yavaslat' '1'; Start-Sleep 8
 $t = Get-Date; Start-Process "$k\FOTOMS.exe" -WorkingDirectory $k; while (((Get-Date) - $t).TotalSeconds -lt 270) {
@@ -18,7 +18,7 @@ $t = Get-Date; Start-Process "$k\FOTOMS.exe" -WorkingDirectory $k; while (((Get-
   $p = Get-Process | Where-Object { $_.Path -like "$k*" } | ForEach-Object { "$($_.Name)/$($_.Id) $([int]$_.CPU)sn $([int]($_.WorkingSet64/1MB))MB '$($_.MainWindowTitle)'" }
   if ($sn -lt 200 -and ($p -match "'FOTOMS'") -and -not ($p -match '^httpd')) { Yolla 'tikla-374-440' '1' }
   $d = Get-NetTCPConnection -State Listen -EA 0 | Where-Object { (Get-Process -Id $_.OwningProcess -EA 0).Path -like "$k*" } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }
-  Yolla ('izle-{0:000}.txt' -f $sn) (($p + "dinleyen: $($d -join ' ') cpp $(Cpp)") -join "`r`n"); Start-Sleep 8
+  Yolla ('izle-{0:000}.txt' -f $sn) (($p + "dinleyen: $($d -join ' ') cpp $(Read-DllSayisi)") -join "`r`n"); Start-Sleep 8
 }
 Get-ChildItem "$k\sunucu\calisma" -Recurse -File -Include *.txt, *.log -EA 0 | ForEach-Object { Yolla "gunluk-$($_.Name)" "$($_.LastWriteTime)`r`n$((Get-Content $_.FullName -Raw))" }
 Get-ChildItem $k -Recurse -File -Include *.log -EA 0 | Where-Object { $_.LastWriteTime -gt $t -and $_.FullName -notlike '*calisma*' } | Select-Object -First 8 | ForEach-Object { Yolla "gunluk2-$($_.Name)" "$($_.FullName)`r`n$((Get-Content $_.FullName -Tail 80) -join "`r`n")" }

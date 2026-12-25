@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p sonuc; for i in 1 2 3; do curl -s -m 15 -o /dev/null -w '%{http_code} %{time_total}\n' https://fotoms.com.tr/ || true; done | tee sonuc/site-erisim.txt
           case '${{ matrix.durum }}' in *kapali) sudo iptables -I OUTPUT -d "$(getent ahostsv4 fotoms.com.tr | head -1 | cut -d' ' -f1)" -j DROP;; esac
-          echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 30
+          echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 14
       - name: Sonucu sifrele
         if: always()
         run: |
