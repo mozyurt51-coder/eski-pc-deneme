@@ -8,7 +8,15 @@ jobs:
   deneme:
     runs-on: ubuntu-latest
     timeout-minutes: 100
-    env: { CPU_YUZDE: '80', DISK_IOPS: '0' }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { durum: normal, cpu: '80', iops: '0' }
+          - { durum: yavas, cpu: '40', iops: '120' }
+          - { durum: cpp-yok, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-kapali, cpu: '80', iops: '0' }
+    env: { CPU_YUZDE: "${{ matrix.cpu }}", DISK_IOPS: "${{ matrix.iops }}" }
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils genisoimage >/dev/null 2>&1; qemu-img --version | head -1
@@ -28,11 +36,11 @@ jobs:
       - name: FOTOMS'u dene
         run: |
           curl -sfL -o FOTOMS.zip https://fotoms.com.tr/indirme/FOTOMS.zip; ls -l FOTOMS.zip
-          sudo -E python3 vm.py dene 35
+          echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 30
       - name: Sonucu sifrele
         if: always()
         run: |
           sudo tar czf s.tgz sonuc; openssl smime -encrypt -binary -aes256 -outform DER -in s.tgz -out sonuc.sifreli sertifika.pem; ls -l sonuc.sifreli
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: sonuc, path: sonuc.sifreli, retention-days: 3 }
+        with: { name: "sonuc-${{ matrix.durum }}", path: sonuc.sifreli, retention-days: 3 }
