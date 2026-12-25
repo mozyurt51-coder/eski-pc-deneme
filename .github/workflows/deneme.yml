@@ -1,0 +1,18 @@
+name: Eski bilgisayar denemesi
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: |
+          ls -l /dev/kvm || echo "KVM YOK"
+          lscpu | grep -E "Model name|^CPU\(s\)|Virtual|Hyper"; free -g | head -2; df -h / /mnt | cat
+          curl -sIL "https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso" | grep -iE "^HTTP|length"
+          curl -sIL https://fotoms.com.tr/indirme/FOTOMS.zip | grep -iE "^HTTP|length"
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils >/dev/null 2>&1; qemu-system-x86_64 --version | head -1
+          sudo timeout 8 qemu-system-x86_64 -accel kvm -cpu Penryn,-sse4.1,enforce -m 512 -display none -serial none -monitor none; echo "eski islemci denemesi cikis $? (124 = acildi)"
