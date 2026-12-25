@@ -24,9 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { durum: normal, cpu: '80', iops: '0' }
-          - { durum: yavas, cpu: '40', iops: '120' }
-          - { durum: cpp-yok, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-1, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-2, cpu: '80', iops: '0' }
           - { durum: cpp-yok-kapali, cpu: '80', iops: '0' }
     env: { CPU_YUZDE: "${{ matrix.cpu }}", DISK_IOPS: "${{ matrix.iops }}" }
     steps:
@@ -49,7 +48,8 @@ jobs:
         with: { path: FOTOMS.zip, key: "fotoms-433007326", fail-on-cache-miss: true }
       - name: FOTOMS'u dene
         run: |
-          mkdir -p sonuc; for i in 1 2 3; do curl -sI -m 15 -o /dev/null -w '%{http_code} %{time_total}\n' https://fotoms.com.tr/ || true; done | tee sonuc/site-erisim.txt
+          mkdir -p sonuc; for i in 1 2 3; do curl -s -m 15 -o /dev/null -w '%{http_code} %{time_total}\n' https://fotoms.com.tr/ || true; done | tee sonuc/site-erisim.txt
+          case '${{ matrix.durum }}' in *kapali) sudo iptables -I OUTPUT -d "$(getent ahostsv4 fotoms.com.tr | head -1 | cut -d' ' -f1)" -j DROP;; esac
           echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 30
       - name: Sonucu sifrele
         if: always()
