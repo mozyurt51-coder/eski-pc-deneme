@@ -24,9 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { durum: cpp-yok-1, cpu: '80', iops: '0' }
-          - { durum: cpp-yok-2, cpu: '80', iops: '0' }
-          - { durum: cpp-yok-kapali, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-1-kapali, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-2-kapali, cpu: '80', iops: '0' }
+          - { durum: cpp-yok-3-kapali, cpu: '0', iops: '0' }
     env: { CPU_YUZDE: "${{ matrix.cpu }}", DISK_IOPS: "${{ matrix.iops }}" }
     steps:
       - uses: actions/checkout@v4

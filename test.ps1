@@ -1,6 +1,14 @@
 # Sanal bilgisayarda calisir: FOTOMS'u indirir, acar, 6 dakika izler
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'; $H = 'http://10.0.2.2:8000'
 function Yolla($ad, $metin) { try { Invoke-WebRequest -UseBasicParsing "$H/$ad" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes([string]$metin)) | Out-Null } catch {} }
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public class Pencere { delegate bool G(IntPtr h, IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(G g, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, G g, IntPtr l);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+ static string M(IntPtr h) { var b = new StringBuilder(600); GetWindowText(h, b, 600); return b.ToString(); }
+ public static string[] Liste() { var l = new List<string>(); EnumWindows((h, x) => { var a = M(h); if (IsWindowVisible(h) && a != "") { uint p; GetWindowThreadProcessId(h, out p); var i = ""; if (a.Contains("rror") || a.Contains("httpd")) EnumChildWindows(h, (c, y) => { i += " | " + M(c); return true; }, IntPtr.Zero); l.Add(p + ":" + a + i); } return true; }, IntPtr.Zero); return l.ToArray(); } }
+'@
 $c = Get-CimInstance Win32_Processor; $s = Get-CimInstance Win32_ComputerSystem
 Yolla 'bilgisayar.txt' "$($c.Name) cekirdek $($c.NumberOfCores) RAM $([math]::Round($s.TotalPhysicalMemory/1GB,1)) $((Get-CimInstance Win32_OperatingSystem).Version) dil $((Get-Culture).Name)`r`nSystem32 VC++: $((Get-ChildItem C:\Windows\System32\vcruntime140*.dll,C:\Windows\System32\msvcp140*.dll -EA 0).Name -join ', ')"
 $m = "$env:USERPROFILE\Desktop"; $t = Get-Date
@@ -18,6 +26,7 @@ $t = Get-Date; Start-Process "$k\FOTOMS.exe" -WorkingDirectory $k; while (((Get-
   $p = Get-Process | Where-Object { $_.Path -like "$k*" } | ForEach-Object { "$($_.Name)/$($_.Id) $([int]$_.CPU)sn $([int]($_.WorkingSet64/1MB))MB '$($_.MainWindowTitle)'" }
   if ($sn -lt 200 -and ($p -match "'FOTOMS'") -and -not ($p -match '^httpd')) { Yolla 'tikla-374-440' '1' }
   $d = Get-NetTCPConnection -State Listen -EA 0 | Where-Object { (Get-Process -Id $_.OwningProcess -EA 0).Path -like "$k*" } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }
+  $p = @($p) + "httpd: $((Get-Process httpd -EA 0 | ForEach-Object { "$($_.Id) $([int]((Get-Date) - $_.StartTime).TotalSeconds)sn" }) -join ', ')" + [Pencere]::Liste()
   Yolla ('izle-{0:000}.txt' -f $sn) (($p + "dinleyen: $($d -join ' ') cpp $(Read-DllSayisi)") -join "`r`n"); Start-Sleep 8
 }
 Get-ChildItem "$k\sunucu\calisma" -Recurse -File -Include *.txt, *.log -EA 0 | ForEach-Object { Yolla "gunluk-$($_.Name)" "$($_.LastWriteTime)`r`n$((Get-Content $_.FullName -Raw))" }
