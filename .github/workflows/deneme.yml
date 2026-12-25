@@ -5,14 +5,34 @@ on:
 permissions:
   contents: read
 jobs:
-  yokla:
+  deneme:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 100
+    env: { CPU_YUZDE: '80', DISK_IOPS: '0' }
     steps:
-      - run: |
-          ls -l /dev/kvm || echo "KVM YOK"
-          lscpu | grep -E "Model name|^CPU\(s\)|Virtual|Hyper"; free -g | head -2; df -h / /mnt | cat
-          curl -sIL "https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso" | grep -iE "^HTTP|length"
-          curl -sIL https://fotoms.com.tr/indirme/FOTOMS.zip | grep -iE "^HTTP|length"
-          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils >/dev/null 2>&1; qemu-system-x86_64 --version | head -1
-          sudo timeout 8 qemu-system-x86_64 -accel kvm -cpu Penryn,-sse4.1,enforce -m 512 -display none -serial none -monitor none; echo "eski islemci denemesi cikis $? (124 = acildi)"
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils genisoimage >/dev/null 2>&1; qemu-img --version | head -1
+      - id: onbellek
+        uses: actions/cache/restore@v4
+        with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}" }
+      - name: Windows 10 kur
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL -o win.iso "https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso"
+          genisoimage -quiet -J -r -V DENEME -o cd.iso cd; qemu-img create -q -f qcow2 win.qcow2 60G
+          sudo python3 vm.py kur 50; rm win.iso
+          sudo qemu-img convert -c -O qcow2 -o compression_type=zstd win.qcow2 k.qcow2; sudo mv k.qcow2 win.qcow2; sudo chmod 666 win.qcow2; ls -lh win.qcow2
+      - if: steps.onbellek.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}" }
+      - name: FOTOMS'u dene
+        run: |
+          curl -sfL -o FOTOMS.zip https://fotoms.com.tr/indirme/FOTOMS.zip; ls -l FOTOMS.zip
+          sudo -E python3 vm.py dene 35
+      - name: Sonucu sifrele
+        if: always()
+        run: |
+          sudo tar czf s.tgz sonuc; openssl smime -encrypt -binary -aes256 -outform DER -in s.tgz -out sonuc.sifreli sertifika.pem; ls -l sonuc.sifreli
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: sonuc, path: sonuc.sifreli, retention-days: 3 }
