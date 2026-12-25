@@ -5,56 +5,40 @@ on:
 permissions:
   contents: read
 jobs:
-  paket:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - id: z
-        uses: actions/cache@v4
-        with: { path: FOTOMS.zip, key: "fotoms-433007326" }
-      - if: steps.z.outputs.cache-hit != 'true'
-        run: |
-          for i in 1 2 3 4 5 6; do curl -sfL --connect-timeout 20 -C - -o FOTOMS.zip https://fotoms.com.tr/indirme/FOTOMS.zip && break; echo "olmadi $?"; sleep 20; done
-          test "$(stat -c %s FOTOMS.zip)" = 433007326
   deneme:
-    needs: paket
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { durum: cpp-yok-1-kapali, cpu: '80', iops: '0' }
-          - { durum: cpp-yok-2-kapali, cpu: '80', iops: '0' }
-          - { durum: cpp-yok-3-kapali, cpu: '0', iops: '0' }
-    env: { CPU_YUZDE: "${{ matrix.cpu }}", DISK_IOPS: "${{ matrix.iops }}" }
+          - { durum: rotus-yavas, cpu: '80' }
+          - { durum: rotus-hizli, cpu: '0' }
+    env: { CPU_YUZDE: "${{ matrix.cpu }}", DISK_IOPS: '0' }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils genisoimage >/dev/null 2>&1; qemu-img --version | head -1
-      - id: onbellek
-        uses: actions/cache/restore@v4
-        with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}" }
-      - name: Windows 10 kur
-        if: steps.onbellek.outputs.cache-hit != 'true'
-        run: |
-          curl -sfL -o win.iso "https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso"
-          genisoimage -quiet -J -r -V DENEME -o cd.iso cd; qemu-img create -q -f qcow2 win.qcow2 60G
-          sudo python3 vm.py kur 50; rm win.iso
-          sudo qemu-img convert -c -O qcow2 -o compression_type=zstd win.qcow2 k.qcow2; sudo mv k.qcow2 win.qcow2; sudo chmod 666 win.qcow2; ls -lh win.qcow2
-      - if: steps.onbellek.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}" }
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils >/dev/null 2>&1; qemu-img --version | head -1
+      - uses: actions/cache/restore@v4
+        with: { path: win.qcow2, key: "win10-${{ hashFiles('cd/**') }}", fail-on-cache-miss: true }
       - uses: actions/cache/restore@v4
         with: { path: FOTOMS.zip, key: "fotoms-433007326", fail-on-cache-miss: true }
-      - name: FOTOMS'u dene
+      - name: Hazirla
+        env: { SAYFA: "${{ secrets.DENEME_SAYFASI }}" }
         run: |
-          mkdir -p sonuc; for i in 1 2 3; do curl -s -m 15 -o /dev/null -w '%{http_code} %{time_total}\n' https://fotoms.com.tr/ || true; done | tee sonuc/site-erisim.txt
-          case '${{ matrix.durum }}' in *kapali) sudo iptables -I OUTPUT -d "$(getent ahostsv4 fotoms.com.tr | head -1 | cut -d' ' -f1)" -j DROP;; esac
-          echo '${{ matrix.durum }}' > durum.txt; sudo -E python3 vm.py dene 14
+          unzip -q FOTOMS.zip 'FOTOMS/uygulama/public/assets/*' 'FOTOMS/uygulama/kabuk/yapay-zeka.js' 'FOTOMS/resources/app.asar.unpacked/*' -d f; printf '%s' "$SAYFA" > rotus.html; test -s rotus.html
+          ln -s f/FOTOMS/uygulama/public/assets a1; cp -r f/FOTOMS/uygulama/public/assets a2
+          for s in 0.10.35 0.10.32 0.10.22 0.10.21 0.10.18 0.10.14; do rm -rf mp; mkdir mp; (cd mp; npm pack --silent @mediapipe/tasks-vision@$s >/dev/null 2>&1 && tar xzf *.tgz) || continue; ls mp/package/wasm/*nosimd*.wasm 2>/dev/null && { echo "yuz bulucu $s"; echo $s > mp-surum.txt; break; }; done
+          test -s mp-surum.txt; rm -rf a2/vendor/mediapipe/*; cp mp/package/vision_bundle.mjs a2/vendor/mediapipe/; cp -r mp/package/wasm a2/vendor/mediapipe/
+          curl -sfL -o e.zip https://github.com/electron/electron/releases/download/v44.9.1/electron-v44.9.1-win32-x64.zip; mkdir e; unzip -q e.zip -d e
+          mkdir e/resources/app; cp uyg/* f/FOTOMS/uygulama/kabuk/yapay-zeka.js e/resources/app/; (cd e/resources/app; npm i --silent --ignore-scripts --force --os=win32 --cpu=x64 onnxruntime-node@1.31.1; rm -rf node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin})
+          cp -r f/FOTOMS/resources/app.asar.unpacked/node_modules/onnxruntime-node/bin e/resources/app/node_modules/onnxruntime-node/; ls e/resources/app/node_modules/onnxruntime-node/bin/napi-v6/win32/x64
+          (cd e; zip -q -r -1 ../uyg.zip .); mv test-rotus.ps1 test.ps1; mkdir -p sonuc; cp mp-surum.txt sonuc/; ls -l uyg.zip
+      - name: Dene
+        run: sudo -E python3 vm.py dene 28
       - name: Sonucu sifrele
         if: always()
         run: |
-          sudo tar czf s.tgz sonuc; openssl smime -encrypt -binary -aes256 -outform DER -in s.tgz -out sonuc.sifreli sertifika.pem; ls -l sonuc.sifreli
+          sudo tar czf s.tgz sonuc; openssl smime -encrypt -binary -aes256 -outform DER -in s.tgz -out sonuc.sifreli sertifika.pem
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "sonuc-${{ matrix.durum }}", path: sonuc.sifreli, retention-days: 3 }
